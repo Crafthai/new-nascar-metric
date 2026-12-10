@@ -1,6 +1,7 @@
 import sqlite3
 import time
 import requests
+import os
 from bs4 import BeautifulSoup
 
 filtered_pages = [
@@ -29,6 +30,7 @@ filtered_pages = [
 base_url = "https://www.lapraptor.com"
 headers = {"User-Agent": "Mozilla/5.0"}
 
+APP_BASE_URL = os.getenv("https://new-nascar-metric-7b29b1bac9aa.herokuapp.com", "http://127.0.0.1:8000")
 
 def build_full_url(href: str, fallback_base: str) -> str | None:
     cleaned = href.strip()
@@ -57,6 +59,19 @@ def parse_float(text: str) -> float | None:
         return float(cleaned)
     except ValueError:
         return None
+
+def emit_race_data_updated(records_inserted: int, track: str = "all") -> None:
+    event_payload = {
+        "event_type": "race_data.updated",
+        "payload": {
+            "records_inserted": records_inserted,
+            "track": track,
+        },
+    }
+    try:
+        requests.post(f"{APP_BASE_URL}/api/events", json=event_payload, timeout=5)
+    except requests.RequestException as exc:
+        print(f"Warning: could not publish race_data.updated event: {exc}")
 
 
 conn = sqlite3.connect("race_logs.db")

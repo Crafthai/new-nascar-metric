@@ -2,9 +2,10 @@ import sqlite3
 import logging
 import time
 from pathlib import Path
-from fastapi import FastAPI, Query, Request
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Query, Request, Body
+from fastapi.responses import FileResponse, StreamingResponse
 from prometheus_fastapi_instrumentator import Instrumentator
+from event_bus import event_bus
 
 app = FastAPI(title="Race Logs Dashboard")
 DB_PATH = Path(__file__).parent / "race_logs.db"
@@ -52,6 +53,13 @@ def calculate_custom_metrics(row_dict: dict) -> dict:
     row_dict["pos_diff"] = pos_diff
     row_dict["custom_rating"] = custom_rating
     return row_dict
+
+def on_race_data_updated(event: dict) -> None:
+    logger.info("Event consumed: %s | payload=%s", event["event_type"], event["payload"])
+    # If you cache query results in memory, clear/refresh that cache here
+
+
+event_bus.subscribe_handler("race_data.updated", on_race_data_updated)
 
 
 @app.get("/")
@@ -126,3 +134,20 @@ async def log_request_telemetry(request: Request, call_next):
 @app.get("/health")
 def health_check():
     return {"status": "ok"}
+
+@app.post("/api/events")
+async def publish_event(body: dict = Body(...)):
+    event_type = body.get("event_type", "race_data.updated")
+    payload = body.get("payload", {})
+    event = await event_bus.publish(event_type, payload)
+    return {"published": True, "event": event}
+
+
+@app.get("/api/events/stream")
+async def stream_events():
+    return StreamingResponse(event_bus.stream(), media_type="text/event-stream")
+
+
+@app.get("/api/events/recent")
+def recent_events():
+    return {"events": event_bus.event_history}
