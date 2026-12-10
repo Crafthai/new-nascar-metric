@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026 NASCAR Cup Series Stats</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #181c26;
+      --border: #2a3040;
+      --text: #e6eaf2;
+      --muted: #9aa4b8;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    h1 { margin: 0 0 16px; font-size: 1.4rem; }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      background: var(--panel);
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 14px;
+      align-items: end;
+    }
+    .control-group { display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    select, button {
+      background: #0f1117;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    .stat-menu {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .stat-menu-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .checkbox-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(135px, 1fr));
+      gap: 8px;
+    }
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    .summary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .summary-bar strong { color: var(--text); }
+    .table-wrap {
+      overflow-x: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+    th, td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+    }
+    th:nth-child(1), td:nth-child(1),
+    th:nth-child(2), td:nth-child(2),
+    th:nth-child(3), td:nth-child(3) {
+      text-align: left;
+    }
+    th {
+      background: #131722;
+      color: var(--muted);
+      font-weight: 600;
+      position: sticky;
+      top: 0;
+    }
+    tr:hover td { background: #1f2533; }
+    a { color: #60a5fa; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .hidden-col { display: none; }
+  </style>
+</head>
+<body>
+  <h1>2026 NASCAR Cup Series Stats</h1>
+
+  <div class="controls">
+    <div class="control-group">
+      <label for="driverSelect">Driver</label>
+      <select id="driverSelect">
+        <option value="">All Drivers</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="trackSelect">Track</label>
+      <select id="trackSelect">
+        <option value="">All Tracks</option>
+      </select>
+    </div>
+
+    <button id="resetFiltersBtn" type="button">Reset Filters</button>
+    <button id="toggleStatsPanelBtn" type="button">Show Filters</button>
+    <button id="toggleBuilderBtn" type="button">Show Custom Formula</button>
+  </div>
+
+  <div class="stat-menu" id="statMenuPanel" style="display: none;">
+    <div class="stat-menu-header">
+      <span style="font-size:0.85rem; color:var(--muted);">Toggle Visible Columns</span>
+      <div style="display:flex; gap:8px;">
+        <button id="selectAllStatsBtn" type="button">Check All</button>
+        <button id="clearStatsBtn" type="button">Uncheck All</button>
+      </div>
+    </div>
+    <div class="checkbox-grid" id="checkboxGrid"></div>
+  </div>
+
+  <div class="stat-menu" id="customBuilderPanel" style="display: none;">
+    <div class="stat-menu-header">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-size:0.85rem; color:var(--muted);">Custom Column Name:</span>
+          <label for="customColLabel"></label><input
+          type="text"
+          id="customColLabel"
+          value="USER RATING"
+          style="background:#0f1117; color:var(--text); border:1px solid var(--border); padding:6px 10px; border-radius:6px; font-size:0.85rem;"
+        />
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button id="clearWeightsBtn" type="button">Clear Weights</button>
+      </div>
+    </div>
+    <p style="margin:0 0 10px; font-size:0.8rem; color:var(--muted);">
+      Check stats to include and enter a weight (e.g., 1.5, 0.25, or -1 for positions where lower is better):
+    </p>
+    <div class="checkbox-grid" id="formulaGrid" style="grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));"></div>
+  </div>
+
+  <div class="summary-bar" id="summaryBar"></div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr id="tableHeadRow"></tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const COLUMNS = [
+      { key: "driver_name", label: "DRIVER", defaultVisible: true, alwaysVisible: true },
+      { key: "track", label: "TRACK", defaultVisible: true },
+      { key: "race_date", label: "DATE", defaultVisible: true },
+      { key: "start_pos", label: "START", defaultVisible: true },
+      { key: "mid_pos", label: "MID", defaultVisible: false },
+      { key: "finish_pos", label: "FINISH", defaultVisible: true },
+      { key: "pos_diff", label: "+/- POS", defaultVisible: true },
+      { key: "high_pos", label: "HIGH", defaultVisible: false },
+      { key: "low_pos", label: "LOW", defaultVisible: false },
+      { key: "avg_pos", label: "AVG", defaultVisible: false },
+      { key: "gfp_plus_minus", label: "GFP+/-", defaultVisible: false },
+      { key: "gfp_plus", label: "GFP+", defaultVisible: false },
+      { key: "gfp_minus", label: "GFP-", defaultVisible: false },
+      { key: "qp", label: "QP", defaultVisible: false },
+      { key: "pct_qp", label: "%QP", defaultVisible: false },
+      { key: "fastest_laps", label: "FASTEST LAPS", defaultVisible: false },
+      { key: "t15_laps", label: "T15 LAPS", defaultVisible: false },
+      { key: "pct_t15_laps", label: "%T15 LAPS", defaultVisible: false },
+      { key: "laps_led", label: "LAPS LED", defaultVisible: false },
+      { key: "pct_laps_led", label: "% LAPS LED", defaultVisible: false },
+      { key: "laps", label: "LAPS", defaultVisible: false },
+      { key: "rating", label: "RATING", defaultVisible: true },
+      { key: "custom_rating", label: "NEW METRIC", defaultVisible: true },
+      { key: "status", label: "STATUS", defaultVisible: false },
+      { key: "user_custom_score", label: "USER RATING", defaultVisible: true, alwaysVisible: true }
+    ];
+
+    const visibleCols = new Set(
+      COLUMNS.filter(c => c.defaultVisible || c.alwaysVisible).map(c => c.key)
+    );
+
+    let currentLogs = [];
+
+    function buildStatCheckboxes() {
+      const grid = document.getElementById("checkboxGrid");
+      grid.innerHTML = "";
+
+      COLUMNS.forEach(col => {
+        if (col.alwaysVisible) return;
+        const label = document.createElement("label");
+        label.className = "checkbox-item";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = visibleCols.has(col.key);
+        cb.dataset.colKey = col.key;
+
+        cb.addEventListener("change", () => {
+          if (cb.checked) {
+            visibleCols.add(col.key);
+          } else {
+            visibleCols.delete(col.key);
+          }
+          renderTable();
+        });
+
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(col.label));
+        grid.appendChild(label);
+      });
+    }
+
+    function buildFormulaBuilder() {
+      const grid = document.getElementById("formulaGrid");
+      if (!grid) return;
+      grid.innerHTML = "";
+
+      const sampleRow = currentLogs[0] || {};
+
+      for (const col of COLUMNS) {
+        if (col.key === "user_custom_score") continue;
+        const isNumeric = col.numeric === true || typeof sampleRow[col.key] === "number";
+        if (!isNumeric) continue;
+
+        const row = document.createElement("div");
+        row.style.display = "flex";
+        row.style.alignItems = "center";
+        row.style.justifyContent = "space-between";
+        row.style.gap = "6px";
+        row.style.background = "#131722";
+        row.style.padding = "6px 8px";
+        row.style.borderRadius = "6px";
+        row.style.border = "1px solid var(--border)";
+
+        const label = document.createElement("label");
+        label.className = "checkbox-item";
+        label.style.flex = "1";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = Object.prototype.hasOwnProperty.call(customWeights, col.key);
+
+        const weightInput = document.createElement("input");
+        weightInput.type = "number";
+        weightInput.step = "any";
+        weightInput.placeholder = "1.0";
+        weightInput.value = cb.checked ? customWeights[col.key] : 1;
+        weightInput.disabled = !cb.checked;
+        weightInput.style.width = "64px";
+        weightInput.style.background = "#0f1117";
+        weightInput.style.color = "var(--text)";
+        weightInput.style.border = "1px solid var(--border)";
+        weightInput.style.borderRadius = "4px";
+        weightInput.style.padding = "4px 6px";
+        weightInput.style.fontSize = "0.82rem";
+
+        cb.addEventListener("change", () => {
+          if (cb.checked) {
+            const parsed = parseFloat(weightInput.value);
+            customWeights[col.key] = Number.isNaN(parsed) ? 1 : parsed;
+            weightInput.disabled = false;
+          } else {
+            delete customWeights[col.key];
+            weightInput.disabled = true;
+          }
+          recalculateUserColumn();
+          renderTable();
+        });
+
+        weightInput.addEventListener("input", () => {
+          if (!cb.checked) return;
+          const parsed = parseFloat(weightInput.value);
+          customWeights[col.key] = Number.isNaN(parsed) ? 0 : parsed;
+          recalculateUserColumn();
+          renderTable();
+        });
+
+        label.appendChild(cb);
+        label.appendChild(document.createTextNode(col.label));
+        row.appendChild(label);
+        row.appendChild(weightInput);
+        grid.appendChild(row);
+      }
+    }
+
+    function recalculateUserColumn() {
+      const activeKeys = Object.keys(customWeights);
+
+      for (const row of currentLogs) {
+        if (activeKeys.length === 0) {
+          row.user_custom_score = null;
+          continue;
+        }
+
+        let total = 0;
+        let hasAnyValue = false;
+
+        for (const key of activeKeys) {
+          const val = row[key];
+          if (typeof val === "number" && !Number.isNaN(val)) {
+            total += val * customWeights[key];
+            hasAnyValue = true;
+          }
+        }
+
+        row.user_custom_score = hasAnyValue ? Number(total.toFixed(2)) : null;
+      }
+    }
+
+    let sortKey = "race_date";
+    let sortDir = "desc"; // "asc" or "desc"
+
+    const customWeights = {
+      rating: 1.0,
+      pos_diff: 0.5
+    };
+
+    function getSortedLogs(logs) {
+      const sorted = [];
+      for (const item of logs) {
+        sorted.push(item);
+      }
+
+      sorted.sort((a, b) => {
+        const valA = a[sortKey];
+        const valB = b[sortKey];
+
+        // Keep null/undefined values at the bottom regardless of sort direction
+        const emptyA = valA === null || valA === undefined || valA === "";
+        const emptyB = valB === null || valB === undefined || valB === "";
+        if (emptyA && emptyB) return 0;
+        if (emptyA) return 1;
+        if (emptyB) return -1;
+
+        let comparison = 0;
+        if (typeof valA === "number" && typeof valB === "number") {
+          comparison = valA - valB;
+        } else {
+          comparison = String(valA).localeCompare(String(valB), undefined, {
+            numeric: true,
+            sensitivity: "base"
+          });
+        }
+
+        return sortDir === "asc" ? comparison : -comparison;
+      });
+
+      return sorted;
+    }
+
+    function renderSummary(logs) {
+      const bar = document.getElementById("summaryBar");
+      if (!logs.length) {
+        bar.innerHTML = "<span>No matching race logs found.</span>";
+        return;
+      }
+
+      const avg = (arr) => {
+        const nums = arr.filter(v => typeof v === "number");
+        if (!nums.length) return "-";
+        return (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(2);
+      };
+
+      const totalLapsLed = logs.reduce((sum, r) => sum + (r.laps_led || 0), 0);
+
+      bar.innerHTML = `
+        <span>Races: <strong>${logs.length}</strong></span>
+        <span>Avg Start: <strong>${avg(logs.map(r => r.start_pos))}</strong></span>
+        <span>Avg Finish: <strong>${avg(logs.map(r => r.finish_pos))}</strong></span>
+        <span>Avg Rating: <strong>${avg(logs.map(r => r.rating))}</strong></span>
+        <span>Total Laps Led: <strong>${totalLapsLed}</strong></span>
+      `;
+    }
+
+    function renderTable() {
+      const headRow = document.getElementById("tableHeadRow");
+      const tbody = document.getElementById("tableBody");
+      const activeColumns = COLUMNS.filter(c => visibleCols.has(c.key));
+      const sortedLogs = getSortedLogs(currentLogs);
+
+      headRow.innerHTML = "";
+      for (const col of activeColumns) {
+        const th = document.createElement("th");
+        th.style.cursor = "pointer";
+        th.style.userSelect = "none";
+
+        const arrow = col.key === sortKey
+          ? (sortDir === "asc" ? " ▲" : " ▼")
+          : "";
+        th.textContent = col.label + arrow;
+
+        th.addEventListener("click", () => {
+          if (sortKey === col.key) {
+            sortDir = sortDir === "asc" ? "desc" : "asc";
+          } else {
+            sortKey = col.key;
+            sortDir = "asc";
+          }
+          renderTable();
+        });
+
+        headRow.appendChild(th);
+      }
+
+      tbody.innerHTML = sortedLogs.map(row => {
+        const cells = activeColumns.map(col => {
+          const val = row[col.key] ?? "-";
+          if (col.key === "driver_name" && row.driver_url) {
+            return `<td><a href="${row.driver_url}" target="_blank" rel="noopener">${val}</a></td>`;
+          }
+          if (col.key === "race_date" && row.race_url) {
+            return `<td><a href="${row.race_url}" target="_blank" rel="noopener">${val}</a></td>`;
+          }
+          return `<td>${val}</td>`;
+        }).join("");
+        return `<tr>${cells}</tr>`;
+      }).join("");
+    }
+
+    async function loadFilters() {
+      const res = await fetch("/api/filters");
+      const data = await res.json();
+      const DEFAULT_TRACK = "Homestead-Miami";
+
+      const driverSelect = document.getElementById("driverSelect");
+      data.drivers.forEach(name => {
+        const opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        driverSelect.appendChild(opt);
+      });
+
+      const trackSelect = document.getElementById("trackSelect");
+      data.tracks.forEach(track => {
+        const opt = document.createElement("option");
+        opt.value = track;
+        opt.textContent = track;
+        trackSelect.appendChild(opt);
+      });
+
+      if (DEFAULT_TRACK && data.tracks.includes(DEFAULT_TRACK)) {
+        trackSelect.value = DEFAULT_TRACK;
+      }
+    }
+
+    async function loadLogs() {
+      const driver = document.getElementById("driverSelect").value;
+      const track = document.getElementById("trackSelect").value;
+      const params = new URLSearchParams();
+      if (driver) params.set("driver", driver);
+      if (track) params.set("track", track);
+
+      const res = await fetch(`/api/logs?${params.toString()}`);
+      const data = await res.json();
+      currentLogs = data.logs || [];
+      buildFormulaBuilder();
+      recalculateUserColumn();
+      renderSummary(currentLogs);
+      renderTable();
+    }
+
+    document.getElementById("driverSelect").addEventListener("change", loadLogs);
+    document.getElementById("trackSelect").addEventListener("change", loadLogs);
+
+    document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+      document.getElementById("driverSelect").value = "";
+      document.getElementById("trackSelect").value = "";
+      loadLogs();
+    });
+
+    document.getElementById("toggleStatsPanelBtn").addEventListener("click", (e) => {
+      const panel = document.getElementById("statMenuPanel");
+      const isHidden = panel.style.display === "none";
+      panel.style.display = isHidden ? "block" : "none";
+      e.target.textContent = isHidden ? "Hide Filters" : "Show Filters";
+    });
+
+    document.getElementById("selectAllStatsBtn").addEventListener("click", () => {
+      COLUMNS.forEach(c => visibleCols.add(c.key));
+      document.querySelectorAll("#checkboxGrid input").forEach(cb => cb.checked = true);
+      renderTable();
+    });
+
+    document.getElementById("clearStatsBtn").addEventListener("click", () => {
+      visibleCols.clear();
+      COLUMNS.filter(c => c.alwaysVisible).forEach(c => visibleCols.add(c.key));
+      document.querySelectorAll("#checkboxGrid input").forEach(cb => cb.checked = false);
+      renderTable();
+    });
+
+    document.getElementById("toggleBuilderBtn").addEventListener("click", (e) => {
+        const panel = document.getElementById("customBuilderPanel");
+        const isHidden = panel.style.display === "none";
+        panel.style.display = isHidden ? "block" : "none";
+        e.target.textContent = isHidden ? "Hide Custom Formula" : "Show Custom Formula";
+    });
+
+    document.getElementById("customColLabel").addEventListener("input", (e) => {
+        const customCol = COLUMNS.find(c => c.key === "user_custom_score");
+        if (customCol) {
+            customCol.label = e.target.value.trim() || "USER RATING";
+            renderTable();
+        }
+    });
+
+    document.getElementById("clearWeightsBtn").addEventListener("click", () => {
+        for (const key of Object.keys(customWeights)) {
+            delete customWeights[key];
+        }
+        buildFormulaBuilder();
+        recalculateUserColumn();
+        renderTable();
+    });
+
+    (async function init() {
+      buildStatCheckboxes();
+      await loadFilters();
+      await loadLogs();
+    })();
+  </script>
+</body>
+</html>
