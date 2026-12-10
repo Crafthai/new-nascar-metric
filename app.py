@@ -1,11 +1,22 @@
 import sqlite3
+import logging
+import time
 from pathlib import Path
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import FileResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 app = FastAPI(title="Race Logs Dashboard")
 DB_PATH = Path(__file__).parent / "race_logs.db"
 STATIC_DIR = Path(__file__).parent / "static"
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s | %(levelname)s | %(message)s",
+)
+logger = logging.getLogger("nascar_metric")
+
+Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 
 
 def get_db_connection():
@@ -96,3 +107,22 @@ def get_race_logs(
         results.append(enriched_row)
 
     return {"count": len(results), "logs": results}
+
+@app.middleware("http")
+async def log_request_telemetry(request: Request, call_next):
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    logger.info(
+        "method=%s path=%s status=%s duration_ms=%s",
+        request.method,
+        request.url.path,
+        response.status_code,
+        duration_ms,
+    )
+    return response
+
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok"}
